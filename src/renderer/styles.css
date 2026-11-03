@@ -85,7 +85,7 @@ td { padding: 12px 20px; border-top: 1px solid var(--line-soft); font-size: 12px
 .terminal-row-actions { position: relative; display: inline-block; }
 .row-menu-trigger { width: 25px; height: 25px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 5px; background: transparent; color: #87919d; font: 500 16px var(--mono); line-height: 1; cursor: pointer; }
 .row-menu-trigger:hover, .row-menu-trigger[aria-expanded="true"] { border-color: #37414c; background: #20262e; color: #e3e8ed; }
-.row-menu { position: absolute; z-index: 5; top: 28px; right: 0; display: none; width: 160px; padding: 4px; border: 1px solid #333d48; border-radius: 7px; background: #1a2027; box-shadow: 0 10px 25px #0008; }
+.row-menu { position: fixed; z-index: 50; top: 0; left: 0; display: none; width: 160px; padding: 4px; border: 1px solid #333d48; border-radius: 7px; background: #1a2027; box-shadow: 0 10px 25px #0008; }
 .row-menu.open { display: block; }
 .row-menu button { width: 100%; padding: 8px 9px; border: 0; border-radius: 4px; background: transparent; color: #ed9999; text-align: left; font-size: 11px; cursor: pointer; }
 .row-menu button:hover { background: #302124; color: #ffb0b0; }

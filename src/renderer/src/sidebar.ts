@@ -32,12 +32,51 @@ export class Sidebar {
       this.sortButton.textContent = this.descending ? 'USO ↓' : 'USO ↑'
       this.onSortChange()
     })
+    // Menu único, fixo sobre a página: não é cortado pela rolagem da lista nem a estica,
+    // e sobrevive às re-renderizações das linhas (que acontecem a cada atualização de status).
+    document.body.append(this.menu)
+    this.menu.querySelector('button')!.addEventListener('click', (event) => {
+      event.stopPropagation()
+      const terminalId = this.menuFor
+      this.closeMenus()
+      if (terminalId) this.handlers.onRequestClose(terminalId)
+    })
     document.addEventListener('click', (event) => {
-      if (!(event.target as Element).closest('.terminal-row-actions')) this.closeMenus()
+      if (!(event.target as Element).closest('.row-menu-trigger, .row-menu')) this.closeMenus()
     })
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') this.closeMenus()
     })
+    window.addEventListener('resize', () => this.closeMenus())
+    this.activeRows.closest('.table-wrap')?.addEventListener('scroll', () => this.closeMenus())
+  }
+
+  private readonly menu = el('div', { class: 'row-menu', role: 'menu' },
+    el('button', { type: 'button', role: 'menuitem' }, 'Fechar terminal'))
+  /** Terminal cujo menu está aberto. */
+  private menuFor: string | null = null
+
+  private trigger(terminalId: string): HTMLElement | null {
+    return this.activeRows.querySelector(`tr[data-id="${CSS.escape(terminalId)}"] .row-menu-trigger`)
+  }
+
+  private openMenu(terminalId: string): void {
+    this.menuFor = terminalId
+    this.menu.classList.add('open')
+    this.placeMenu()
+  }
+
+  /** Alinha o menu à direita do botão; abre para cima se não couber embaixo. */
+  private placeMenu(): void {
+    const trigger = this.menuFor ? this.trigger(this.menuFor) : null
+    if (!trigger) return this.closeMenus()
+    trigger.setAttribute('aria-expanded', 'true')
+    const rect = trigger.getBoundingClientRect()
+    const { offsetWidth: width, offsetHeight: height } = this.menu
+    const below = rect.bottom + 4
+    const top = below + height > window.innerHeight - 8 ? rect.top - height - 4 : below
+    this.menu.style.top = `${Math.max(8, top)}px`
+    this.menu.style.left = `${Math.max(8, rect.right - width)}px`
   }
 
   renderActive(terminals: TerminalSummary[], selectedId: string | null): void {
@@ -51,14 +90,13 @@ export class Sidebar {
       rows.push(el('tr', { class: 'empty-row' }, el('td', { colspan: 3 }, 'Nenhum terminal aberto. Use + ou retome uma sessão do histórico.')))
     }
     this.activeRows.replaceChildren(...rows)
+    if (this.menuFor) this.placeMenu()
   }
 
   private activeRow(t: TerminalSummary, selected: boolean): HTMLTableRowElement {
     const percent = contextPercent(t)
     const tokens = t.context ? `${formatTokens(t.context.usedTokens)} / ${formatTokens(t.context.windowSize)}` : '—'
 
-    const menu = el('span', { class: 'row-menu', role: 'menu' },
-      el('button', { type: 'button', role: 'menuitem' }, 'Fechar terminal'))
     const trigger = el('button', {
       class: 'row-menu-trigger', type: 'button', 'aria-expanded': 'false',
       title: `Opções de ${t.name}`, 'aria-label': `Opções de ${t.name}`
@@ -66,17 +104,9 @@ export class Sidebar {
 
     trigger.addEventListener('click', (event) => {
       event.stopPropagation()
-      const wasOpen = menu.classList.contains('open')
+      const wasOpen = this.menuFor === t.terminalId
       this.closeMenus()
-      if (!wasOpen) {
-        menu.classList.add('open')
-        trigger.setAttribute('aria-expanded', 'true')
-      }
-    })
-    menu.querySelector('button')!.addEventListener('click', (event) => {
-      event.stopPropagation()
-      this.closeMenus()
-      this.handlers.onRequestClose(t.terminalId)
+      if (!wasOpen) this.openMenu(t.terminalId)
     })
 
     const row = el('tr', { 'data-id': t.terminalId, class: selected ? 'selected' : '', 'aria-selected': String(selected) },
@@ -90,7 +120,7 @@ export class Sidebar {
         el('div', { class: 'token-meta' }, el('strong', {}, t.context ? `${percent}%` : '—'), el('span', {}, tokens)),
         el('div', { class: 'meter' }, el('i', { class: percent > WARN_AT ? 'warn' : '', style: `width:${percent}%` }))),
       el('td', { class: 'active-actions-cell' },
-        el('span', { class: 'terminal-row-actions' }, trigger, menu)))
+        el('span', { class: 'terminal-row-actions' }, trigger)))
 
     row.addEventListener('click', () => this.handlers.onSelect(t.terminalId))
     return row
@@ -122,7 +152,8 @@ export class Sidebar {
   }
 
   private closeMenus(): void {
-    this.activeRows.querySelectorAll('.row-menu.open').forEach((m) => m.classList.remove('open'))
+    this.menuFor = null
+    this.menu.classList.remove('open')
     this.activeRows.querySelectorAll('.row-menu-trigger[aria-expanded="true"]')
       .forEach((b) => b.setAttribute('aria-expanded', 'false'))
   }
