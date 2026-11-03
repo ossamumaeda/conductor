@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import icon from '../../build/icon.png?asset'
 import { IPC, type AppInfo, type TerminalCreateRequest, type TerminalCreateResult } from '../shared/ipc'
-import { resolveClaudeBinary } from './claude-bin'
+import { childEnv, loadShellEnvironment, resolveClaudeBinary } from './claude-bin'
 import { AttentionNotifier } from './attention'
 import { buildClaudeArgs, isSessionId, resolveDirectory, sanitizeName } from './claude-launch'
 import { PtyManager } from './pty-manager'
@@ -18,8 +18,12 @@ import { statusLineSettings, StatusLineWatcher } from './statusline'
 const execFileAsync = promisify(execFile)
 const isDev = !app.isPackaged
 
-// Mesmo diretório de dados em desenvolvimento e empacotado (sem isso: ~/.config/conductor vs ~/.config/Conductor).
-app.setPath('userData', join(app.getPath('appData'), 'conductor'))
+// Diretório de dados fixo (sem isso: ~/.config/Conductor no empacotado). O modo de
+// desenvolvimento usa outro, para rodar ao lado do app instalado sem interferir (D-018).
+app.setPath('userData', join(app.getPath('appData'), isDev ? 'conductor-dev' : 'conductor'))
+
+/** Ambiente do shell do usuário (nvm etc.), lido uma vez no início (D-018). */
+const shellEnvReady = loadShellEnvironment()
 
 let mainWindow: BrowserWindow | null = null
 /** Vira true quando o renderer confirma o fechamento com terminais abertos (D-011). */
@@ -64,10 +68,11 @@ const attention = new AttentionNotifier(
 const statusLines = new StatusLineWatcher(STATE_DIR, (update) => hub.onStatusLine(update))
 
 async function readClaudeVersion(): Promise<string | null> {
+  await shellEnvReady
   const bin = resolveClaudeBinary()
   if (!bin) return null
   try {
-    const { stdout } = await execFileAsync(bin, ['--version'], { timeout: 5000 })
+    const { stdout } = await execFileAsync(bin, ['--version'], { timeout: 5000, env: childEnv() })
     return stdout.trim().split(/\s+/)[0] ?? null
   } catch {
     return null
@@ -100,6 +105,7 @@ function registerIpc(): void {
     if (!fromMainWindow(event)) return { ok: false, error: 'Origem não autorizada' }
     if (!isInt(request?.cols) || !isInt(request?.rows)) return { ok: false, error: 'Tamanho inválido' }
 
+    await shellEnvReady
     const file = resolveClaudeBinary()
     if (!file) return { ok: false, error: 'Binário `claude` não encontrado. Instale o Claude Code e confira o PATH.' }
 

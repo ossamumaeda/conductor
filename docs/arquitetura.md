@@ -30,7 +30,7 @@ O app nunca chama a API da Anthropic: cada terminal roda o binário `claude` ofi
 |---|---|
 | `index.ts` | Janela, menu (removido, D-014), permissões do Chromium, canais IPC, ciclo de vida, ganchos de teste (`CONDUCTOR_CAPTURE`, `CONDUCTOR_E2E`) |
 | `pty-manager.ts` | Cria, redimensiona, escreve e encerra os ptys (SIGHUP). Agrupa a saída por tick antes do IPC. Guarda `terminalId → sessionId` (atualizado no `/clear`) |
-| `claude-bin.ts` | Localiza o binário `claude` (PATH e fallbacks) e monta o ambiente do processo filho (D-015) |
+| `claude-bin.ts` | Lê o ambiente do shell do usuário, limpa o do AppImage, localiza o binário `claude` e monta o ambiente do processo filho (D-015, D-018) |
 | `claude-launch.ts` | Valida diretório e nome; monta os argumentos (`--session-id`/`--name` ou `--resume`, e `--settings`) |
 | `statusline.ts` | Monta o comando da status line (D-005), observa `~/.config/conductor/state/` e interpreta os payloads |
 | `session-hub.ts` | Junta histórico, registro, status line e terminais do app; publica histórico, status/contexto e uso; persiste o último uso |
@@ -99,7 +99,7 @@ Todo canal valida a origem (só a janela principal) e os tipos do payload no mai
 
 ## Dados do próprio app (`~/.config/conductor/`)
 
-O mesmo diretório em desenvolvimento e empacotado (`app.setPath('userData', …)` no main).
+Fixado no main com `app.setPath('userData', …)`. Em desenvolvimento é `~/.config/conductor-dev` (D-018).
 
 | Arquivo | Conteúdo |
 |---|---|

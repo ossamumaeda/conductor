@@ -224,6 +224,18 @@ Status desconhecidos (ex.: `requires_action`) são tratados como "aguardando".
 
 Quando um terminal passa para `waiting` e a janela não está em foco, o app pisca a janela na barra de tarefas (`flashFrame`) e mostra uma notificação do sistema com o nome do terminal. O clique traz a janela e seleciona o terminal. Uma notificação por transição (não repete enquanto continuar esperando). Com a janela em foco, só a bolinha muda.
 
+## D-018 — Ambiente dos terminais e pasta de dados do dev
+**Status:** Aceita · **Data:** 2026-11-02
+
+**Problema.** Aberto pelo menu do sistema, o app herda o ambiente da sessão gráfica, que não passa pelo `~/.bashrc`: sem nvm (o `node` era o 12 do sistema), sem PATHs extras. Além disso, o AppImage injeta `APPDIR`, `LD_LIBRARY_PATH`, a pasta montada no `PATH` etc., que vazavam para o `claude` e tudo o que ele roda.
+
+**Decisão.**
+- Ao iniciar, o main roda uma vez `$SHELL -ilc 'env -0'` (interativo + login, como o VS Code) e usa esse ambiente nos terminais (`loadShellEnvironment` em `claude-bin.ts`). Timeout de 5 s; se falhar, segue com o ambiente herdado. A criação de terminais espera essa leitura.
+- Variáveis e entradas de lista (`PATH`, `LD_LIBRARY_PATH`, `XDG_DATA_DIRS`, `GSETTINGS_SCHEMA_DIR`) que apontam para o AppImage são removidas; entradas repetidas do `PATH` também.
+- Em desenvolvimento, os dados ficam em `~/.config/conductor-dev`, para `npm run dev` e os testes rodarem ao lado do app instalado sem apagar o `state/` dele.
+
+**Consequência.** Mudanças no `~/.bashrc` só valem para terminais do app depois de reabri-lo.
+
 ## Em aberto
 
 Nenhuma questão em aberto no momento.
