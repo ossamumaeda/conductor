@@ -26,10 +26,15 @@ html, body { height: 100%; }
 body { margin: 0; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--sans); }
 button { color: inherit; font: inherit; }
 
-.app { display: grid; grid-template-columns: minmax(330px, 30%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 76px; height: 100vh; }
+.app { display: grid; grid-template-columns: var(--sidebar-width, minmax(330px, 30%)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 76px; height: 100vh; }
 
 /* ---------- Sidebar ---------- */
-.sidebar { display: flex; min-height: 0; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); }
+.sidebar { display: flex; min-height: 0; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); position: relative; }
+.sidebar-resizer { position: absolute; top: 0; bottom: 0; right: -4px; z-index: 5; width: 8px; cursor: col-resize; touch-action: none; }
+.sidebar-resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background .15s; }
+.sidebar-resizer:hover::after, .sidebar-resizer:focus-visible::after, .sidebar-resizer.dragging::after { background: var(--accent); }
+.sidebar-resizer:focus-visible { outline: none; }
+body.resizing-sidebar { cursor: col-resize; user-select: none; }
 .brand { height: 62px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 1px solid var(--line); }
 .brand-mark { display: flex; gap: 10px; align-items: center; font-weight: 700; letter-spacing: -.03em; font-size: 16px; }
 .logo { width: 25px; height: 25px; display: grid; place-items: center; border-radius: 7px; color: var(--bg); background: var(--accent); font: 500 15px var(--mono); }
@@ -205,7 +210,7 @@ td { padding: 12px 20px; border-top: 1px solid var(--line-soft); font-size: 12px
 
 /* Janela mínima do app é 900px; abaixo de 1100px o layout aperta um pouco. */
 @media (max-width: 1100px) {
-  .app { grid-template-columns: minmax(300px, 36%) minmax(0, 1fr); }
+  .app { grid-template-columns: var(--sidebar-width, minmax(300px, 36%)) minmax(0, 1fr); }
   .topbar { padding: 0 16px; }
   .terminal { padding: 22px 18px; }
   .usage-heading { padding: 0 14px; }

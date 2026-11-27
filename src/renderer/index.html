@@ -9,7 +9,7 @@
 </head>
 <body>
   <main class="app">
-    <aside class="sidebar" aria-label="Painel de terminais">
+    <aside class="sidebar" id="sidebar" aria-label="Painel de terminais">
       <header class="brand">
         <div class="brand-mark"><span class="logo">⌘</span> conductor</div>
         <small id="app-info">—</small>
@@ -41,6 +41,7 @@
           </table>
         </div>
       </section>
+      <div class="sidebar-resizer" id="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar painel lateral" title="Arraste para redimensionar (duplo clique restaura)" tabindex="0"></div>
     </aside>
 
     <section class="terminal-area" aria-label="Terminal selecionado">

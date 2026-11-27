@@ -12,6 +12,7 @@ import { byId } from './dom'
 import { openNewTerminalDialog, setupNewTerminalDialog } from './new-terminal-dialog'
 import { rememberDir } from './recent-dirs'
 import { installShortcuts } from './shortcuts'
+import { setupSidebarResize } from './sidebar-resize'
 import { Sidebar } from './sidebar'
 import { hideEmpty, setEmptyAction, showEmpty, showTerminalChrome, terminalHosts } from './terminal-view'
 import { showToast } from './toast'
@@ -255,6 +256,8 @@ installShortcuts({
   newTerminal: openNewTerminalDialog,
   closeCurrent: () => selectedId && void requestClose(selectedId)
 })
+
+setupSidebarResize()
 
 // ---------- Início (D-011: começa sem terminais) ----------
 renderUsage(null)
