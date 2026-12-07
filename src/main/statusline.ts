@@ -2,7 +2,6 @@ import { watch, type FSWatcher } from 'node:fs'
 import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ContextUsage, RateLimit } from '../shared/ipc'
-import { CLAUDE_DIR } from './claude-data/paths'
 
 /**
  * Status line injetada via `--settings` (D-005, revisada na fase 5).
@@ -19,9 +18,9 @@ import { CLAUDE_DIR } from './claude-data/paths'
 
 const shellQuote = (value: string): string => `'${value.replace(/'/g, `'\\''`)}'`
 
-async function userStatusLineCommand(): Promise<string | null> {
+async function userStatusLineCommand(claudeDir: string): Promise<string | null> {
   try {
-    const settings = JSON.parse(await readFile(join(CLAUDE_DIR, 'settings.json'), 'utf8')) as {
+    const settings = JSON.parse(await readFile(join(claudeDir, 'settings.json'), 'utf8')) as {
       statusLine?: { type?: string; command?: string }
     }
     const command = settings.statusLine?.type === 'command' ? settings.statusLine.command : undefined
@@ -31,11 +30,12 @@ async function userStatusLineCommand(): Promise<string | null> {
   }
 }
 
-export async function statusLineSettings(stateDir: string, terminalId: string): Promise<Record<string, unknown>> {
+/** `claudeDir`: pasta da conta do terminal, onde fica a status line própria do usuário (D-019). */
+export async function statusLineSettings(stateDir: string, terminalId: string, claudeDir: string): Promise<Record<string, unknown>> {
   const file = shellQuote(join(stateDir, `${terminalId}.json`))
   const tmp = shellQuote(join(stateDir, `${terminalId}.json.tmp`))
   const save = `cat > ${tmp} && mv -f ${tmp} ${file}`
-  const user = await userStatusLineCommand()
+  const user = await userStatusLineCommand(claudeDir)
   const command = user ? `${save}; ( ${user} ) < ${file}` : save
   return { statusLine: { type: 'command', command, padding: 0 } }
 }

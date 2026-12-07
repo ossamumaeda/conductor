@@ -1,7 +1,6 @@
 import { watch, type FSWatcher } from 'node:fs'
 import { open, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { PROJECTS_DIR } from './paths'
 import type { TranscriptLine } from './types'
 
 /**
@@ -150,11 +149,14 @@ function truncate(text: string): string {
 export class HistoryIndex {
   private readonly cache = new Map<string, CacheEntry>()
 
+  /** `dir`: a pasta `projects` de uma conta (D-019). */
+  constructor(private readonly dir: string) {}
+
   /** Varre todas as sessões. Só relê os arquivos que mudaram desde a última varredura. */
   async scan(): Promise<SessionRecord[]> {
     let projects: string[]
     try {
-      projects = await readdir(PROJECTS_DIR)
+      projects = await readdir(this.dir)
     } catch {
       return []
     }
@@ -162,7 +164,7 @@ export class HistoryIndex {
     const seen = new Set<string>()
     const records: SessionRecord[] = []
     for (const project of projects) {
-      const dir = join(PROJECTS_DIR, project)
+      const dir = join(this.dir, project)
       let files: string[]
       try {
         files = (await readdir(dir)).filter((f) => UUID_FILE.test(f))
@@ -219,12 +221,12 @@ export class HistoryIndex {
   }
 }
 
-/** Observa `~/.claude/projects` (recursivo) e chama `onChange` com debounce. */
-export function watchProjects(onChange: () => void, debounceMs = 600): () => void {
+/** Observa a pasta `projects` de uma conta (recursivo) e chama `onChange` com debounce. */
+export function watchProjects(dir: string, onChange: () => void, debounceMs = 600): () => void {
   let timer: NodeJS.Timeout | undefined
   let watcher: FSWatcher | undefined
   try {
-    watcher = watch(PROJECTS_DIR, { recursive: true }, (_event, file) => {
+    watcher = watch(dir, { recursive: true }, (_event, file) => {
       if (file && !String(file).endsWith('.jsonl')) return
       clearTimeout(timer)
       timer = setTimeout(onChange, debounceMs)

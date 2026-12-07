@@ -22,6 +22,8 @@ export class Sidebar {
   order: string[] = []
   /** Encurta caminhos absolutos com ~ na exibição. */
   displayPath: (path: string) => string = (p) => p
+  /** Nome curto da conta (D-019), ou null quando só existe uma conta e a etiqueta não ajuda. */
+  accountLabel: (accountId: string) => string | null = () => null
   private readonly activeRows = byId<HTMLTableSectionElement>('active-rows')
   private readonly historyRows = byId<HTMLTableSectionElement>('history-rows')
   private readonly sortButton = byId<HTMLButtonElement>('sort-button')
@@ -114,7 +116,7 @@ export class Sidebar {
         el('span', { class: 'terminal-name' },
           el('i', { class: `status-dot ${statusClass(t.status)}`, title: STATUS_LABEL[t.status] }),
           el('span', { class: 'terminal-label' },
-            el('span', {}, t.name),
+            el('span', { class: 'terminal-name-line' }, el('span', {}, t.name), this.accountTag(t.accountId)),
             el('span', { class: 'terminal-directory', title: t.cwd }, t.cwd)))),
       el('td', { class: 'token-cell' },
         el('div', { class: 'token-meta' }, el('strong', {}, t.context ? `${percent}%` : '—'), el('span', {}, tokens)),
@@ -139,6 +141,7 @@ export class Sidebar {
       },
         el('td', {}, el('div', { class: 'history-title' },
           el('span', { class: 'history-title-text' }, item.title),
+          this.accountTag(item.accountId),
           item.inUse && el('span', { class: 'tag' }, 'em uso'))),
         el('td', {}, this.displayPath(item.cwd)),
         el('td', {}, formatActivity(item.lastActivity)))
@@ -156,5 +159,10 @@ export class Sidebar {
     this.menu.classList.remove('open')
     this.activeRows.querySelectorAll('.row-menu-trigger[aria-expanded="true"]')
       .forEach((b) => b.setAttribute('aria-expanded', 'false'))
+  }
+
+  private accountTag(accountId: string): HTMLElement | null {
+    const label = this.accountLabel(accountId)
+    return label ? el('span', { class: 'tag account-tag', title: `Conta ${label}` }, label) : null
   }
 }

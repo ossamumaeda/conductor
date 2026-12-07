@@ -29,7 +29,9 @@ export const IPC = {
   usageUpdate: 'usage:update',
   /** main → renderer: selecionar um terminal (clique na notificação, D-017). */
   terminalFocus: 'terminal:focus',
-  terminalName: 'terminal:name'
+  terminalName: 'terminal:name',
+  /** invoke: contas do Claude Code detectadas (D-019). */
+  accountsGet: 'accounts:get'
 } as const
 
 export interface TerminalCreateRequest {
@@ -39,12 +41,14 @@ export interface TerminalCreateRequest {
   name?: string
   /** Retomar esta sessão (`--resume`) em vez de criar uma nova (D-013). */
   resumeSessionId?: string
+  /** Conta (D-019). Omitida: a padrão. Ao retomar, a conta da sessão. */
+  accountId?: string
   cols: number
   rows: number
 }
 
 export type TerminalCreateResult =
-  | { ok: true; terminalId: string; sessionId: string; cwd: string; name: string }
+  | { ok: true; terminalId: string; sessionId: string; accountId: string; cwd: string; name: string }
   | { ok: false; error: string }
 
 export const NAME_MAX_LENGTH = 60
@@ -77,9 +81,18 @@ export interface ContextUsage {
   windowSize: number
 }
 
+/** Conta do Claude Code = pasta de configuração com login próprio (D-019). */
+export interface Account {
+  id: string
+  label: string
+  /** `~/.claude`: abre sem `CLAUDE_CONFIG_DIR`. */
+  isDefault: boolean
+}
+
 export interface TerminalSummary {
   terminalId: string
   sessionId: string
+  accountId: string
   name: string
   cwd: string
   status: SessionStatus
@@ -91,6 +104,7 @@ export interface TerminalSummary {
 
 export interface HistoryItem {
   sessionId: string
+  accountId: string
   title: string
   /** Absoluto. A interface encurta com ~ na exibição. */
   cwd: string
@@ -112,6 +126,12 @@ export interface UsageSnapshot {
   sevenDay: RateLimit | null
   /** Epoch em ms do payload mais recente. */
   readAt: number
+}
+
+/** Os limites do plano são por conta (D-019). */
+export interface AccountUsage {
+  accountId: string
+  usage: UsageSnapshot
 }
 
 /** Atualização parcial de um terminal ativo: só os campos presentes mudaram. */
@@ -147,8 +167,12 @@ export interface ConductorApi {
   /** Informa ao main o nome exibido de cada terminal (usado nas notificações). */
   setTerminalName(terminalId: string, name: string): void
   usage: {
-    get(): Promise<UsageSnapshot | null>
-    onUpdate(listener: (usage: UsageSnapshot) => void): () => void
+    /** Último uso conhecido de cada conta, por id. */
+    get(): Promise<Record<string, UsageSnapshot>>
+    onUpdate(listener: (update: AccountUsage) => void): () => void
+  }
+  accounts: {
+    get(): Promise<Account[]>
   }
   pickDirectory(defaultPath?: string): Promise<string | null>
   onCloseRequested(listener: () => void): () => void

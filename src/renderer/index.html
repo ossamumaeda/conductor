@@ -72,7 +72,7 @@
     </section>
 
     <footer class="usage-footer" aria-label="Uso do plano e resumo dos terminais">
-      <div class="usage-heading">Uso do plano <span class="usage-heading-sub">· Claude</span></div>
+      <div class="usage-heading">Uso do plano <span class="usage-heading-sub" id="usage-account">· Claude</span></div>
       <div class="usage-card" id="usage-five-hour"></div>
       <div class="usage-card" id="usage-seven-day"></div>
       <div class="usage-card" id="terminal-summary"></div>
@@ -103,6 +103,10 @@
       <div class="recent-dirs" id="recent-dirs"></div>
       <label class="field" for="new-name">Nome <span class="field-hint">opcional · padrão: nome da pasta</span></label>
       <input class="input" id="new-name" maxlength="60" autocomplete="off" spellcheck="false" />
+      <div class="account-field" id="new-account-field" hidden>
+        <span class="field">Conta</span>
+        <div class="account-choice" id="new-account" role="radiogroup" aria-label="Conta do Claude Code"></div>
+      </div>
       <p class="form-error" id="new-error" hidden></p>
       <div class="dialog-actions">
         <!-- type="button": com Enter, o formulário aciona o primeiro botão de envio, que precisa ser "Abrir". -->

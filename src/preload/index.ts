@@ -1,12 +1,12 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
   IPC,
+  type AccountUsage,
   type ConductorApi,
   type HistoryItem,
   type SessionUpdate,
   type TerminalDataEvent,
-  type TerminalExitEvent,
-  type UsageSnapshot
+  type TerminalExitEvent
 } from '../shared/ipc'
 
 // Única ponte entre o renderer e o sistema. Expor apenas funções específicas,
@@ -37,7 +37,10 @@ const api: ConductorApi = {
   setTerminalName: (terminalId, name) => ipcRenderer.send(IPC.terminalName, terminalId, name),
   usage: {
     get: () => ipcRenderer.invoke(IPC.usageGet),
-    onUpdate: (listener) => subscribe<UsageSnapshot>(IPC.usageUpdate, listener)
+    onUpdate: (listener) => subscribe<AccountUsage>(IPC.usageUpdate, listener)
+  },
+  accounts: {
+    get: () => ipcRenderer.invoke(IPC.accountsGet)
   },
   pickDirectory: (defaultPath) => ipcRenderer.invoke(IPC.dialogPickDirectory, defaultPath),
   onCloseRequested: (listener) => subscribe<void>(IPC.appCloseRequested, listener),

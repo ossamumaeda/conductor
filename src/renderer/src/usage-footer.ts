@@ -32,15 +32,19 @@ function limitCard(target: HTMLElement, label: string, limit: RateLimit | null, 
 }
 
 let lastUsage: UsageSnapshot | null = null
+let lastLabel: string | null = null
 
-export function renderUsage(usage: UsageSnapshot | null): void {
+/** `accountLabel`: conta mostrada no título do rodapé, quando há mais de uma (D-019). */
+export function renderUsage(usage: UsageSnapshot | null, accountLabel: string | null = null): void {
   lastUsage = usage
+  lastLabel = accountLabel
+  byId('usage-account').textContent = accountLabel ? `· Claude · ${accountLabel}` : '· Claude'
   limitCard(byId('usage-five-hour'), 'Sessão (5h)', usage?.fiveHour ?? null, usage?.readAt ?? null)
   limitCard(byId('usage-seven-day'), 'Semanal', usage?.sevenDay ?? null, usage?.readAt ?? null)
 }
 
 // Reavalia "renovado" e "lido às" com o passar do tempo, mesmo sem payload novo.
-setInterval(() => renderUsage(lastUsage), 60_000)
+setInterval(() => renderUsage(lastUsage, lastLabel), 60_000)
 
 const ORDER: SessionStatus[] = ['busy', 'idle', 'waiting']
 

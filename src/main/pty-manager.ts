@@ -1,6 +1,5 @@
 import { spawn, type IPty } from 'node-pty'
 import type { TerminalDataEvent, TerminalExitEvent } from '../shared/ipc'
-import { childEnv } from './claude-bin'
 
 export interface PtyEvents {
   data(event: TerminalDataEvent): void
@@ -10,6 +9,7 @@ export interface PtyEvents {
 interface Entry {
   proc: IPty
   sessionId: string
+  accountId: string
   /** Saída acumulada até o próximo flush (ver `queue`). */
   pending: string
   flushScheduled: boolean
@@ -25,16 +25,26 @@ export class PtyManager {
 
   constructor(private readonly events: PtyEvents) {}
 
-  create(options: { terminalId: string; sessionId: string; file: string; args: string[]; cwd: string; cols: number; rows: number }): string {
+  create(options: {
+    terminalId: string
+    sessionId: string
+    accountId: string
+    file: string
+    args: string[]
+    cwd: string
+    env: Record<string, string>
+    cols: number
+    rows: number
+  }): string {
     const { terminalId } = options
     const proc = spawn(options.file, options.args, {
       name: 'xterm-256color',
       cwd: options.cwd,
       cols: Math.max(2, options.cols),
       rows: Math.max(2, options.rows),
-      env: childEnv()
+      env: options.env
     })
-    const entry: Entry = { proc, sessionId: options.sessionId, pending: '', flushScheduled: false }
+    const entry: Entry = { proc, sessionId: options.sessionId, accountId: options.accountId, pending: '', flushScheduled: false }
     this.entries.set(terminalId, entry)
 
     proc.onData((data) => this.queue(terminalId, entry, data))
@@ -96,9 +106,13 @@ export class PtyManager {
     return true
   }
 
-  /** terminalId → sessionId dos terminais abertos. */
-  sessions(): Array<{ terminalId: string; sessionId: string }> {
-    return [...this.entries].map(([terminalId, e]) => ({ terminalId, sessionId: e.sessionId }))
+  /** Terminais abertos: sessão e conta (D-019) de cada um. */
+  sessions(): Array<{ terminalId: string; sessionId: string; accountId: string }> {
+    return [...this.entries].map(([terminalId, e]) => ({ terminalId, sessionId: e.sessionId, accountId: e.accountId }))
+  }
+
+  accountOf(terminalId: string): string | undefined {
+    return this.entries.get(terminalId)?.accountId
   }
 
   get size(): number {

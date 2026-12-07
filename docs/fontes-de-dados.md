@@ -20,6 +20,10 @@ Mapeia cada elemento da interface para a origem do dado. **Validado na fase 0** 
 | Histórico: tag "em uso" | `~/.claude/sessions/*.json` de processos de fora do app | `sessionId` (D-010) |
 | Rodapé: Sessão (5h) e Semanal | status line | `rate_limits.five_hour` · `rate_limits.seven_day` |
 
+## Várias contas (D-019)
+
+Tudo o que está abaixo vale para **cada** pasta de configuração: `~/.claude` (padrão) e cada `~/.claude-<nome>` usada com `CLAUDE_CONFIG_DIR`. Cada uma tem `sessions/`, `projects/`, `settings.json`, `.credentials.json` e a própria lista de pastas confiáveis. Na padrão, o `.claude.json` fica em `~/.claude.json`; nas outras, dentro da pasta.
+
 ## `~/.claude/sessions/<pid>.json` (registro de sessões em execução)
 
 Há um arquivo por processo `claude` interativo. **É removido quando o processo termina**, tanto com `/exit` quanto com o processo morto (fechar o pty).

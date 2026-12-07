@@ -6,7 +6,7 @@ import '@fontsource/dm-mono/400.css'
 import '@fontsource/dm-mono/500.css'
 import '../styles.css'
 
-import type { HistoryItem, TerminalCreateRequest, TerminalSummary } from '../../shared/ipc'
+import type { Account, HistoryItem, TerminalCreateRequest, TerminalSummary, UsageSnapshot } from '../../shared/ipc'
 import { confirmDialog } from './dialogs'
 import { byId } from './dom'
 import { openNewTerminalDialog, setupNewTerminalDialog } from './new-terminal-dialog'
@@ -31,6 +31,9 @@ let history: HistoryItem[] = []
 let historyQuery = ''
 let selectedId: string | null = null
 let homeDir = ''
+/** Contas do Claude Code (D-019) e o último uso conhecido de cada uma. */
+let accounts: Account[] = []
+const usageByAccount = new Map<string, UsageSnapshot>()
 
 /** Terminais que o usuário mandou fechar: a saída deles não é erro (o claude sai com 129 no SIGHUP). */
 const closing = new Set<string>()
@@ -48,6 +51,26 @@ const sidebar = new Sidebar(
 )
 
 sidebar.displayPath = (path) => tildify(path)
+/** Nome da conta para exibição; null quando só existe uma conta (D-019). */
+function accountName(id: string): string | null {
+  return accounts.length > 1 ? (accounts.find((a) => a.id === id)?.label ?? id) : null
+}
+// Etiqueta só nas contas extras: a padrão é o caso comum e não precisa de marca.
+sidebar.accountLabel = (id) => (accounts.find((a) => a.id === id)?.isDefault ? null : accountName(id))
+
+/** Rodapé: limites da conta do terminal selecionado; sem terminal, os da conta padrão (D-019). */
+function renderAccountUsage(): void {
+  const fallback = accounts.find((a) => a.isDefault)?.id ?? 'padrao'
+  const accountId = findTab(selectedId)?.summary.accountId ?? fallback
+  renderUsage(usageByAccount.get(accountId) ?? null, accountName(accountId))
+}
+
+async function loadAccounts(): Promise<Account[]> {
+  accounts = await api.accounts.get()
+  renderLists()
+  renderAccountUsage()
+  return accounts
+}
 
 function tildify(path: string): string {
   return homeDir && (path === homeDir || path.startsWith(`${homeDir}/`)) ? `~${path.slice(homeDir.length)}` : path
@@ -74,7 +97,10 @@ api.onSessionUpdate((update) => {
   if (tab.summary.terminalId === selectedId) showTerminalChrome(tab.summary)
 })
 
-api.usage.onUpdate((usage) => renderUsage(usage))
+api.usage.onUpdate(({ accountId, usage }) => {
+  usageByAccount.set(accountId, usage)
+  renderAccountUsage()
+})
 
 // D-017: clique na notificação "precisa de você".
 api.onFocusTerminal((terminalId) => findTab(terminalId) && select(terminalId))
@@ -126,6 +152,7 @@ async function openTerminal(request: Omit<TerminalCreateRequest, 'cols' | 'rows'
     summary: {
       terminalId,
       sessionId: result.sessionId,
+      accountId: result.accountId,
       name: result.name,
       cwd: tildify(result.cwd),
       status: 'idle', // até o registro de sessões responder
@@ -149,7 +176,7 @@ let resuming = false
 async function resume(item: HistoryItem): Promise<void> {
   if (resuming) return
   resuming = true
-  const error = await openTerminal({ cwd: item.cwd, name: item.title, resumeSessionId: item.sessionId })
+  const error = await openTerminal({ cwd: item.cwd, name: item.title, resumeSessionId: item.sessionId, accountId: item.accountId })
   resuming = false
   if (error) showToast(`Não foi possível retomar “${item.title}”: ${error}`)
 }
@@ -195,6 +222,7 @@ function render(): void {
   const current = findTab(selectedId)
   for (const t of tabs) if (t !== current) t.session.hide()
   document.title = current ? `${current.summary.name} — Conductor` : 'Conductor'
+  renderAccountUsage()
   if (current) {
     showTerminalChrome(current.summary)
     current.session.show()
@@ -244,6 +272,7 @@ api.onCloseRequested(async () => {
 setupNewTerminalDialog({
   tildify,
   pickDirectory: (current) => api.pickDirectory(current || undefined),
+  loadAccounts,
   open: (request) => openTerminal(request)
 })
 byId<HTMLDialogElement>('new-dialog').addEventListener('close', refocus)
@@ -260,9 +289,12 @@ installShortcuts({
 setupSidebarResize()
 
 // ---------- Início (D-011: começa sem terminais) ----------
-renderUsage(null)
 render()
-void api.usage.get().then((usage) => usage && renderUsage(usage))
+void api.usage.get().then((snapshots) => {
+  for (const [id, usage] of Object.entries(snapshots)) usageByAccount.set(id, usage)
+  renderAccountUsage()
+})
+void loadAccounts()
 
 void api.getAppInfo().then(async (info) => {
   homeDir = info.homeDir

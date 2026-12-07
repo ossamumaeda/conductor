@@ -33,11 +33,12 @@ O app nunca chama a API da Anthropic: cada terminal roda o binário `claude` ofi
 | `claude-bin.ts` | Lê o ambiente do shell do usuário, limpa o do AppImage, localiza o binário `claude` e monta o ambiente do processo filho (D-015, D-018) |
 | `claude-launch.ts` | Valida diretório e nome; monta os argumentos (`--session-id`/`--name` ou `--resume`, e `--settings`) |
 | `statusline.ts` | Monta o comando da status line (D-005), observa `~/.config/conductor/state/` e interpreta os payloads |
-| `session-hub.ts` | Junta histórico, registro, status line e terminais do app; publica histórico, status/contexto e uso; persiste o último uso |
+| `session-hub.ts` | Junta histórico, registro, status line e terminais do app, por conta (D-019); publica histórico, status/contexto e uso; persiste o último uso |
 | `attention.ts` | Notificação do sistema + piscar a janela quando um terminal fica "precisa de você" fora de foco (D-017) |
+| `claude-data/accounts.ts` | Detecta as contas (`~/.claude` e `~/.claude-<nome>` com login) (D-019) |
 | `claude-data/registry.ts` | Lê e observa `~/.claude/sessions/` (só processos vivos) |
 | `claude-data/history.ts` | Indexa `~/.claude/projects/` lendo só início e fim de cada `.jsonl`, com cache |
-| `claude-data/paths.ts`, `types.ts` | Caminhos (respeita `CLAUDE_CONFIG_DIR`) e tipos dos formatos internos |
+| `claude-data/paths.ts`, `types.ts` | Caminhos de cada conta (a padrão respeita `CLAUDE_CONFIG_DIR`) e tipos dos formatos internos |
 
 ### Preload (`src/preload/index.ts`)
 Expõe `window.conductor` (tipo `ConductorApi`) com funções específicas, nunca o `ipcRenderer` inteiro.
@@ -70,8 +71,9 @@ Renderer → Main:
 | `terminal:create` | invoke | `{ cwd?, name?, resumeSessionId?, cols, rows }` → `{ ok, terminalId, sessionId, cwd, name }` ou `{ ok: false, error }` |
 | `terminal:write` / `resize` / `kill` | send | `terminalId, …` |
 | `terminal:name` | send | `terminalId, name` (para as notificações) |
-| `history:get` | invoke | → `HistoryItem[]` |
-| `usage:get` | invoke | → `UsageSnapshot \| null` |
+| `history:get` | invoke | → `HistoryItem[]` (com `accountId`) |
+| `accounts:get` | invoke | → `Account[]` (redetecta, D-019) |
+| `usage:get` | invoke | → `Record<accountId, UsageSnapshot>` |
 | `dialog:pick-directory` | invoke | `defaultPath?` → `string \| null` |
 | `app:confirm-close` | send | — |
 
@@ -82,7 +84,7 @@ Main → Renderer (eventos):
 | `terminal:data` / `terminal:exit` | `{ terminalId, data }` / `{ terminalId, exitCode, signal? }` |
 | `session:update` | `SessionUpdate` parcial: `status`, `context`, `model`, `branch`, `name`, `sessionId` |
 | `history:update` | `HistoryItem[]` completo |
-| `usage:update` | `UsageSnapshot` |
+| `usage:update` | `{ accountId, usage }` |
 | `terminal:focus` | `terminalId` (clique na notificação) |
 | `app:close-requested` | — (D-011) |
 
@@ -104,7 +106,7 @@ Fixado no main com `app.setPath('userData', …)`. Em desenvolvimento é `~/.con
 | Arquivo | Conteúdo |
 |---|---|
 | `state/<terminalId>.json` | Último payload da status line de cada terminal aberto (apagado ao fechar e ao iniciar o app) |
-| `usage.json` | Último uso do plano conhecido (mostrado ao reabrir) |
+| `usage.json` | Último uso do plano conhecido de cada conta (mostrado ao reabrir) |
 | `Local Storage/` | Diretórios recentes |
 
 ## Empacotamento
@@ -139,7 +141,7 @@ terminal-orchestrator/
     │   ├── statusline.ts
     │   ├── session-hub.ts
     │   ├── attention.ts
-    │   └── claude-data/{paths,types,registry,history}.ts
+    │   └── claude-data/{accounts,paths,types,registry,history}.ts
     ├── preload/index.ts
     └── renderer/
         ├── index.html

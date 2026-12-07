@@ -236,6 +236,21 @@ Quando um terminal passa para `waiting` e a janela não está em foco, o app pis
 
 **Consequência.** Mudanças no `~/.bashrc` só valem para terminais do app depois de reabri-lo.
 
+## D-019 — Várias contas do Claude Code
+**Status:** Aceita · **Data:** 2026-12-07
+
+**Contexto.** O Claude Code permite várias contas no mesmo computador trocando a pasta de configuração: `CLAUDE_CONFIG_DIR="$HOME/.claude-conta2" claude`. Cada pasta tem login, histórico, registro de sessões, pastas confiáveis e limites de uso próprios.
+
+**Decisão.**
+- **Detecção automática** (`claude-data/accounts.ts`): a conta padrão (`~/.claude`) mais cada `~/.claude-<nome>` que tenha login (`.credentials.json`). Pastas sem login, como restos de teste, ficam de fora. O nome exibido é o sufixo da pasta. A lista é refeita a cada abertura do diálogo de novo terminal.
+- **Novo terminal:** o diálogo ganha o seletor "Conta" (só aparece com mais de uma conta; lembra a última escolha). Contas extras abrem com `CLAUDE_CONFIG_DIR=<pasta>` só naquele processo. A padrão abre **sem** a variável, porque com ela o `claude` procuraria o `.claude.json` dentro da pasta em vez de `~/.claude.json`.
+- **Histórico e status:** o app observa `projects/` e `sessions/` de cada conta. Cada sessão sabe sua conta, e **retomar** reabre na conta certa (a conversa só existe na pasta dela). Terminais e sessões de contas extras ganham uma etiqueta com o nome; a padrão fica sem etiqueta.
+- **Rodapé:** os limites são por conta. Mostra o uso da conta do terminal selecionado (sem terminal: a padrão), com o nome da conta no título. O `usage.json` guarda o último valor de cada conta (`{ accounts: { <id>: … } }`; o formato antigo vira o da conta padrão).
+
+**Consequências.**
+- A primeira vez que uma conta abre uma pasta, o próprio Claude pergunta se ela é confiável, mesmo que a outra conta já confie nela.
+- As credenciais continuam só com o `claude` de cada pasta: o app só verifica se o arquivo existe, sem ler.
+
 ## Em aberto
 
 Nenhuma questão em aberto no momento.

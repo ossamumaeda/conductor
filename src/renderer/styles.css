@@ -216,3 +216,12 @@ td { padding: 12px 20px; border-top: 1px solid var(--line-soft); font-size: 12px
   .usage-heading { padding: 0 14px; }
   .usage-card { padding: 0 12px; }
 }
+
+/* Contas (D-019) */
+.account-field[hidden] { display: none; }
+.account-field .field { display: block; }
+.account-choice { display: flex; flex-wrap: wrap; gap: 6px; }
+.account-choice .chip[aria-checked="true"] { border-color: #4f8a5a; background: #18261c; color: #b4efb9; }
+.account-tag { flex: none; margin-left: 6px; border-color: #35506a; color: #8fb8dc; text-transform: none; }
+.terminal-name-line { display: flex; align-items: center; min-width: 0; }
+.terminal-name-line > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

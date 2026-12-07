@@ -10,6 +10,7 @@ import icon from '../../build/icon.png?asset'
 import { IPC, type AppInfo, type TerminalCreateRequest, type TerminalCreateResult } from '../shared/ipc'
 import { childEnv, loadShellEnvironment, resolveClaudeBinary } from './claude-bin'
 import { AttentionNotifier } from './attention'
+import { DEFAULT_ACCOUNT_ID, detectAccounts } from './claude-data/accounts'
 import { buildClaudeArgs, isSessionId, resolveDirectory, sanitizeName } from './claude-launch'
 import { PtyManager } from './pty-manager'
 import { SessionHub } from './session-hub'
@@ -55,7 +56,7 @@ const hub = new SessionHub(
       send(IPC.sessionUpdate, update)
       attention.onSessionUpdate(update)
     },
-    usage: (usage) => send(IPC.usageUpdate, usage)
+    usage: (accountId, usage) => send(IPC.usageUpdate, { accountId, usage })
   },
   USAGE_FILE
 )
@@ -64,6 +65,9 @@ const attention = new AttentionNotifier(
   () => mainWindow,
   (terminalId) => send(IPC.terminalFocus, terminalId)
 )
+
+/** Contas do Claude Code (D-019). Redetectadas quando o diálogo de novo terminal pede a lista. */
+let accounts = detectAccounts()
 
 const statusLines = new StatusLineWatcher(STATE_DIR, (update) => hub.onStatusLine(update))
 
@@ -114,22 +118,30 @@ function registerIpc(): void {
     const cwd = resolveDirectory(requestedCwd)
     if (!cwd) return { ok: false, error: `Diretório não existe: ${requestedCwd}` }
 
+    const accountId = isStr(request.accountId) ? request.accountId : DEFAULT_ACCOUNT_ID
+    const account = accounts.find((a) => a.id === accountId)
+    if (!account) return { ok: false, error: `Conta não encontrada: ${accountId}` }
+
     const resume = request.resumeSessionId !== undefined
     if (resume && !isSessionId(request.resumeSessionId)) return { ok: false, error: 'ID de sessão inválido' }
     if (resume && ptys.hasSession(request.resumeSessionId as string)) return { ok: false, error: 'Essa sessão já está aberta no app.' }
-    if (resume && hub.isRunningElsewhere(request.resumeSessionId as string)) {
+    if (resume && hub.isRunningElsewhere(account.id, request.resumeSessionId as string)) {
       return { ok: false, error: 'Essa sessão está aberta em outro terminal. Feche-a lá para retomar aqui.' }
     }
     const sessionId = resume ? (request.resumeSessionId as string) : randomUUID()
     const name = sanitizeName(isStr(request.name) ? request.name : undefined, cwd)
     const terminalId = randomUUID()
-    const settings = await statusLineSettings(STATE_DIR, terminalId)
+    const settings = await statusLineSettings(STATE_DIR, terminalId, account.dir)
     const args = buildClaudeArgs({ sessionId, resume, name, settings, extra: extraClaudeArgs() })
 
     try {
-      ptys.create({ terminalId, sessionId, file, args, cwd, cols: request.cols, rows: request.rows })
+      // D-019: outra conta = outra pasta de configuração, como `CLAUDE_CONFIG_DIR=… claude` no terminal.
+      // A padrão abre sem a variável (com ela, o claude procuraria o .claude.json em outro lugar).
+      const env = childEnv()
+      if (!account.isDefault) env['CLAUDE_CONFIG_DIR'] = account.dir
+      ptys.create({ terminalId, sessionId, accountId: account.id, file, args, cwd, env, cols: request.cols, rows: request.rows })
       hub.publishHistory() // uma sessão retomada sai do histórico
-      return { ok: true, terminalId, sessionId, cwd, name }
+      return { ok: true, terminalId, sessionId, accountId: account.id, cwd, name }
     } catch (error) {
       return { ok: false, error: `Falha ao iniciar o claude: ${(error as Error).message}` }
     }
@@ -150,7 +162,13 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.historyGet, (event) => (fromMainWindow(event) ? hub.history() : []))
-  ipcMain.handle(IPC.usageGet, (event) => (fromMainWindow(event) ? hub.usageSnapshot() : null))
+  ipcMain.handle(IPC.usageGet, (event) => (fromMainWindow(event) ? hub.usageSnapshot() : {}))
+  ipcMain.handle(IPC.accountsGet, (event) => {
+    if (!fromMainWindow(event)) return []
+    accounts = detectAccounts()
+    hub.setAccounts(accounts)
+    return accounts.map(({ id, label, isDefault }) => ({ id, label, isDefault }))
+  })
 
   ipcMain.handle(IPC.dialogPickDirectory, async (event, defaultPath: unknown) => {
     if (!fromMainWindow(event) || !mainWindow) return null
@@ -261,7 +279,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => ALLOWED_PERMISSIONS.has(permission))
   registerIpc()
   mainWindow = createWindow()
-  void statusLines.start().then(() => hub.start())
+  void statusLines.start().then(() => hub.start(accounts))
 })
 
 app.on('before-quit', () => {
